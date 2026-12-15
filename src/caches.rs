@@ -19,13 +19,30 @@ fn home() -> PathBuf {
 fn targets() -> Vec<CacheTarget> {
     let h = home();
     vec![
-        CacheTarget { name: "~/Library/Caches", path: h.join("Library/Caches") },
-        CacheTarget { name: "Xcode DerivedData", path: h.join("Library/Developer/Xcode/DerivedData") },
-        CacheTarget { name: "CoreSimulator Caches", path: h.join("Library/Developer/CoreSimulator/Caches") },
-        CacheTarget { name: "~/.npm", path: h.join(".npm") },
-        CacheTarget { name: "~/.cargo/registry", path: h.join(".cargo/registry") },
-        CacheTarget { name: "~/.cargo/git", path: h.join(".cargo/git") },
-        CacheTarget { name: "Homebrew Caches", path: h.join("Library/Caches/Homebrew") },
+        CacheTarget {
+            name: "~/Library/Caches",
+            path: h.join("Library/Caches"),
+        },
+        CacheTarget {
+            name: "Xcode DerivedData",
+            path: h.join("Library/Developer/Xcode/DerivedData"),
+        },
+        CacheTarget {
+            name: "CoreSimulator Caches",
+            path: h.join("Library/Developer/CoreSimulator/Caches"),
+        },
+        CacheTarget {
+            name: "~/.npm",
+            path: h.join(".npm"),
+        },
+        CacheTarget {
+            name: "~/.cargo/registry",
+            path: h.join(".cargo/registry"),
+        },
+        CacheTarget {
+            name: "~/.cargo/git",
+            path: h.join(".cargo/git"),
+        },
     ]
 }
 
@@ -43,20 +60,30 @@ fn dir_size(path: &PathBuf) -> u64 {
 fn delete_contents(path: &PathBuf, label: &str) {
     let entries = match fs::read_dir(path) {
         Ok(e) => e,
-        Err(e) => { eprintln!("  Failed to read {}: {}", label, e); return; }
+        Err(e) => {
+            eprintln!("  Failed to read {}: {}", label, e);
+            return;
+        }
     };
     let mut deleted = 0u64;
     let mut failed = 0u64;
     for entry in entries.filter_map(|e| e.ok()) {
         let p = entry.path();
-        let result = if p.is_dir() { fs::remove_dir_all(&p) } else { fs::remove_file(&p) };
+        let result = if p.is_dir() {
+            fs::remove_dir_all(&p)
+        } else {
+            fs::remove_file(&p)
+        };
         match result {
             Ok(_) => deleted += 1,
             Err(_) => failed += 1,
         }
     }
     if failed > 0 {
-        println!("  Cleared {} ({} items skipped — in use or protected)", label, failed);
+        println!(
+            "  Cleared {} ({} items skipped — in use or protected)",
+            label, failed
+        );
     } else {
         println!("  Cleared {} ({} items)", label, deleted);
     }
@@ -76,7 +103,11 @@ pub fn run(all: bool, dry_run: bool) {
     let mut results: Vec<(&CacheTarget, u64)> = Vec::new();
     for target in &targets {
         pb.set_message(target.name);
-        let size = if target.path.exists() { dir_size(&target.path) } else { 0 };
+        let size = if target.path.exists() {
+            dir_size(&target.path)
+        } else {
+            0
+        };
         results.push((target, size));
         pb.inc(1);
     }
@@ -89,7 +120,11 @@ pub fn run(all: bool, dry_run: bool) {
 
     let total: u64 = results.iter().map(|(_, s)| s).sum();
     println!("{}", "─".repeat(90));
-    println!("{:<26} {:>12}", "Total", ByteSize(total).display().si().to_string());
+    println!(
+        "{:<26} {:>12}",
+        "Total",
+        ByteSize(total).display().si().to_string()
+    );
     println!();
 
     if dry_run {
@@ -97,7 +132,10 @@ pub fn run(all: bool, dry_run: bool) {
         return;
     }
 
-    let deletable: Vec<_> = results.iter().filter(|(t, s)| *s > 0 && t.path.exists()).collect();
+    let deletable: Vec<_> = results
+        .iter()
+        .filter(|(t, s)| *s > 0 && t.path.exists())
+        .collect();
     if deletable.is_empty() {
         println!("Nothing to delete.");
         return;
@@ -109,7 +147,11 @@ pub fn run(all: bool, dry_run: bool) {
             true
         } else {
             Confirm::new()
-                .with_prompt(format!("Delete {} ({})?", target.name, ByteSize(*size).display().si()))
+                .with_prompt(format!(
+                    "Delete {} ({})?",
+                    target.name,
+                    ByteSize(*size).display().si()
+                ))
                 .default(false)
                 .interact()
                 .unwrap_or(false)
